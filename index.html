@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IT 기술 지도</title>
+<style>
+  :root { color-scheme: dark; --bg: #13161d; --panel: #1c212b; --line: #343c4b; --text: #e6e9ef; --muted: #a3adbd; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100dvh; overflow: hidden; background: var(--bg); color: var(--text);
+         font: 15px/1.6 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; word-break: keep-all; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  header { position: fixed; top: 16px; left: 16px; right: 16px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; pointer-events: none; }
+  header > * { pointer-events: auto; }
+  h1 { margin: 0; font-size: 18px; }
+  form { display: flex; gap: 8px; }
+  input, button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; }
+  #q { width: 200px; }
+  input[type="checkbox"] { width: 18px; height: 18px; margin: 0 8px 0 0; flex: none; accent-color: #5fd08a; cursor: pointer; }
+  .check { display: flex; align-items: center; width: fit-content; margin-top: 12px; cursor: pointer; }
+  .check[hidden] { display: none; }
+  input::placeholder { color: var(--muted); }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  :focus-visible { outline: 2px solid #8ab4ff; outline-offset: 2px; }
+  #modes { display: flex; gap: 8px; }
+  #status { color: var(--muted); font-size: 13px; }
+  aside { position: fixed; top: 72px; right: 16px; width: 320px; max-height: calc(100dvh - 88px); overflow: auto;
+          background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  aside h2 { margin: 0 32px 0 0; font-size: 22px; line-height: 1.3; }
+  aside h3 { margin: 20px 0 8px; font-size: 13px; color: var(--muted); }
+  aside p { margin: 8px 0 0; }
+  #group { font-size: 13px; margin: 0 32px 4px 0; }
+  #links { display: flex; flex-wrap: wrap; gap: 6px; }
+  #links button { background: none; padding: 3px 10px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  #links i { width: 8px; height: 8px; border-radius: 50%; }
+  #close { position: absolute; top: 12px; right: 12px; border: 0; padding: 2px 10px; font-size: 20px; }
+  #showTree { margin-top: 16px; width: 100%; }
+  dialog { width: min(1200px, calc(100vw - 24px)); height: calc(100dvh - 48px); max-width: none; max-height: none; padding: 0;
+           color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
+  dialog[open] { display: flex; flex-direction: column; }
+  dialog::backdrop { background: rgb(0 0 0 / .6); }
+  #treeInfo { position: relative; padding: 16px 64px 16px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  #treeInfo h2 { margin: 0; font-size: 20px; line-height: 1.3; }
+  #treeInfo p { margin: 4px 0 0; }
+  #treePath { font-size: 13px; color: var(--muted); }
+  #treePath button { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; }
+  #treeBefore { font-size: 13px; color: var(--muted); }
+  #criteria[hidden] { display: none; }
+  #criteria { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  #criteria button { background: var(--bg); padding: 4px 14px; }
+  button[aria-pressed="true"], #criteria button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+  #criteria button:disabled { opacity: .4; cursor: not-allowed; }
+  #treeClose { position: absolute; top: 12px; right: 12px; border: 0; padding: 2px 10px; font-size: 20px; }
+  #tree { flex: 1; overflow: auto; display: flex; }
+  #tree ul { list-style: none; margin: 0; padding: 0; position: relative; }
+  #tree > ul { margin: auto 0; padding: 20px; }
+  #tree li { display: flex; align-items: center; position: relative; }
+  #tree .pill { white-space: nowrap; padding: 4px 12px; border: 1px solid var(--c, transparent); border-radius: 999px; }
+  #tree .root { background: color-mix(in oklab, var(--c) 28%, var(--bg)); font-weight: 700; }
+  #tree .label { color: var(--muted); border: 1px dashed #5b667a; border-radius: 8px; }
+  #tree .done { opacity: .5; }
+  .road { width: min(1040px, 100%); margin: 0 auto; padding: 20px; height: fit-content; }
+  .roles { display: flex; flex-wrap: wrap; gap: 8px; }
+  .roles button { padding: 4px 12px; font-size: 14px; }
+  .road h3 { margin: 24px 0 0; font-size: 24px; text-align: center; }
+  .road > p { margin: 4px 0 0; text-align: center; color: var(--muted); }
+  .steps { position: relative; margin-top: 24px; }
+  .steps::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 3px solid #5b7fb8; transform: translateX(-50%); }
+  .step { display: grid; grid-template-columns: 1fr 200px 1fr; align-items: center; padding: 20px 0; position: relative; }
+  .step h4 { margin: 0; padding: 10px 12px; text-align: center; font-size: 16px; line-height: 1.4; background: #cfe0ff; color: #13161d; border-radius: 10px; }
+  .step h4 small { display: block; font-weight: 400; }
+  .side { display: grid; gap: 12px; padding: 0 36px; position: relative; }
+  .side:not(:empty)::before { content: ""; position: absolute; top: 50%; width: 36px; border-top: 3px dotted #5b7fb8; }
+  .side.left::before { right: 0; }
+  .side.right::before { left: 0; }
+  .group { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); padding: 10px 12px; }
+  .group b { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-bottom: 8px; }
+  .topics { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+  .topic { display: flex; align-items: center; }
+  #tree .here { background: #ffd866; color: #13161d; border-color: #ffd866; font-weight: 700; opacity: 1; }
+  #tree .here::after { content: " · 내 위치"; font-size: 12px; }
+  #tree > p { margin: auto; padding: 20px; color: var(--muted); text-align: center; }
+  #tree li li { padding: 4px 0 4px 24px; }
+  #tree li ul { padding-left: 24px; }
+  #tree li ul::before, #tree li li::before { content: ""; position: absolute; left: 0; top: 50%; width: 24px; border-top: 1px solid #5b667a; }
+  #tree li li::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; border-left: 1px solid #5b667a; }
+  #tree li li:first-child::after { top: 50%; }
+  #tree li li:last-child::after { bottom: 50%; }
+  @media (max-width: 640px) {
+    .steps::before { z-index: 0; }
+    .step { grid-template-columns: 1fr; gap: 12px; }
+    .step h4 { order: -1; justify-self: center; min-width: 200px; }
+    .side { display: contents; }
+    .side:not(:empty)::before { display: none; }
+    .group { position: relative; }
+    aside { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 45dvh; border-radius: 12px 12px 0 0; }
+  }
+</style>
+</head>
+<body>
+<canvas id="graph" role="img" aria-label="IT 기술 키워드 연결 그래프. 키보드로는 검색창과 상세 패널의 연결 버튼으로 탐색할 수 있습니다."></canvas>
+<header>
+  <h1>IT 기술 지도</h1>
+  <form id="search">
+    <input id="q" list="names" placeholder="기술 검색" aria-label="기술 검색" autocomplete="off">
+    <datalist id="names"></datalist>
+    <button type="button" id="fit">전체 보기</button>
+  </form>
+  <div id="modes" role="group" aria-label="지도에서 묶는 기준">
+    <button aria-pressed="true">분야별</button>
+    <button aria-pressed="false">종류별</button>
+  </div>
+  <button id="showRoad">로드맵</button>
+  <span id="status" role="status"></span>
+</header>
+<aside id="panel" aria-live="polite" hidden>
+  <button id="close" aria-label="닫기">×</button>
+  <div id="group"></div>
+  <h2 id="name"></h2>
+  <p id="desc"></p>
+  <label class="check"><input type="checkbox" id="learned">배웠어요</label>
+  <button id="showTree">트리로 보기</button>
+  <h3 id="count"></h3>
+  <div id="links"></div>
+</aside>
+<dialog id="treeDialog" aria-labelledby="treeName">
+  <div id="treeInfo">
+    <div id="treePath"></div>
+    <h2 id="treeName" tabindex="-1"></h2>
+    <p id="treeDesc"></p>
+    <p id="treeBefore"></p>
+    <label class="check"><input type="checkbox" id="treeLearned">배웠어요</label>
+    <div id="criteria" role="group" aria-label="트리 기준">
+      <button data-kind="road">로드맵</button>
+      <button data-kind="parts">구성 요소</button>
+      <button data-kind="tools">도구 선택지</button>
+    </div>
+    <button id="treeClose" aria-label="트리 닫기">×</button>
+  </div>
+  <div id="tree"></div>
+</dialog>
+
+<script src="data.js"></script>
+<script src="relations.js"></script>
+<script src="kinds.js"></script>
+<script src="roadmaps.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+
+// ---------- 데이터 → 노드/연결 ----------
+const nodes = [], edges = [], byName = new Map();
+let labelOrder, bodies, byKind = false; // bodies: 서로 밀어내는 노드
+// level: 0 IT, 1 분야·종류, 1.5 세부 종류, 2 기술
+function addNode(name, desc, group, color, level, x, y) {
+  if (byName.has(name)) return console.error(`data.js: 이름 중복 "${name}"`);
+  const n = { name, desc, group, color, level, x, y, vx: 0, vy: 0, near: new Set() };
+  nodes.push(n); byName.set(name, n);
+}
+// rest: 원하는 길이, pull: 당기는 힘
+function addEdge(aName, bName, tree, rest, pull) {
+  const a = byName.get(aName), b = byName.get(bName);
+  if (!a || !b || a === b) return console.error(`data.js: 잘못된 연결 "${aName}" → "${bName}"`);
+  if (a.near.has(b)) return;
+  a.near.add(b); b.near.add(a);
+  edges.push({ a, b, tree, rest, pull });
+}
+const hue = (i, n) => `oklch(0.77 0.14 ${i * 360 / n})`;
+const around = (i, n, r, x = 0, y = 0) => [x + Math.cos(i / n * Math.PI * 2) * r, y + Math.sin(i / n * Math.PI * 2) * r];
+const items = new Map(GROUPS.flatMap(g => g.items.map(item => [item[0], item])));
+
+const sorted = new Set(Object.values(KINDS).flatMap(subs => Object.values(subs).flat()));
+for (const name of sorted) if (!items.has(name)) console.error(`kinds.js: data.js에 없는 이름 "${name}"`);
+const unsorted = [...items.keys()].filter(name => !sorted.has(name));
+if (unsorted.length) KINDS["미분류"] = { "아직 종류를 정하지 않은 기술": unsorted };
+
+function addFields() {
+  GROUPS.forEach((g, i) => {
+    const color = hue(i, GROUPS.length), [x, y] = around(i, GROUPS.length, 420);
+    addNode(g.name, g.desc, "분야", color, 1, x, y);
+    addEdge("IT", g.name, true, 500, 0.03);
+    g.items.forEach(([name, desc], j) => {
+      addNode(name, desc, g.name, color, 2, ...around(j, g.items.length, 90, x, y));
+      addEdge(g.name, name, true, 105, 0.35);
+    });
+  });
+}
+function addKinds() {
+  Object.entries(KINDS).forEach(([kind, subs], i, all) => {
+    const color = hue(i, all.length), [x, y] = around(i, all.length, 1200), names = Object.keys(subs);
+    addNode(kind, `${names.join(", ")} 묶음이 있습니다.`, "종류", color, 1, x, y);
+    addEdge("IT", kind, true, 600, 0.02);
+    byName.get(kind).bubble = 50;
+    names.forEach((sub, j) => {
+      const [sx, sy] = around(j, names.length, 220, x, y), list = subs[sub].filter(name => items.has(name));
+      addNode(sub, `${kind} 가운데 역할이 같은 것끼리 묶었습니다.`, kind, color, 1.5, sx, sy);
+      addEdge(kind, sub, true, 120, 0.12);
+      list.forEach((name, k) => {
+        // 해바라기 씨처럼 채워 원 안에 고르게 놓는다
+        const [dx, dy] = around(k, 2.618, 52 * Math.sqrt(k + 1));
+        addNode(name, items.get(name)[1], `${kind} › ${sub}`, color, 2, sx + dx, sy + dy);
+        byName.get(name).home = { sub: byName.get(sub), dx, dy };
+        addEdge(sub, name, true, 0, 0);
+      });
+      byName.get(sub).bubble = 52 * Math.sqrt(list.length) + 24;
+    });
+  });
+}
+function build() {
+  nodes.length = edges.length = 0; byName.clear();
+  addNode("IT", "정보기술(Information Technology). 묶음을 눌러 관련 기술을 살펴보세요.", "", "#ffffff", 0, 0, 0);
+  byName.get("IT").bubble = byKind ? 80 : 0;
+  (byKind ? addKinds : addFields)();
+  for (const [name, , links] of items.values()) for (const to of links)
+    if (!byKind || items.has(to)) addEdge(name, to, false, 160, byKind ? 0 : 0.006); // 종류별에는 분야 노드가 없다
+  bodies = byKind ? nodes.filter(n => n.level < 2) : nodes;
+  for (const n of nodes) n.r = { 0: 20, 1: 13, 1.5: 8 }[n.level] || 4 + Math.sqrt(n.near.size);
+  labelOrder = [...nodes].sort((a, b) => a.level - b.level || b.near.size - a.near.size);
+  heat = 1;
+  while (heat > 0.01) tick();
+}
+
+// ---------- 힘 기반 배치 ----------
+// shortcut: 모든 쌍을 비교하는 O(n²), 노드가 1000개를 넘으면 쿼드트리로 교체
+// 화면의 긴 쪽으로 퍼지게
+const [gravityX, gravityY] = matchMedia("(orientation: landscape)").matches ? [0.012, 0.035] : [0.035, 0.008];
+let heat = 1, dragged = null;
+function tick() {
+  for (let i = 0; i < bodies.length; i++) {
+    const a = bodies[i];
+    for (let j = i + 1; j < bodies.length; j++) {
+      const b = bodies[j], dx = b.x - a.x || 0.1, dy = b.y - a.y || 0.1, d = Math.hypot(dx, dy);
+      const charge = a.level === 2 || b.level === 2 ? 700 : !byKind ? 25000 : a.color === b.color ? 300 : 1300;
+      const f = charge * heat / Math.max(d * d, 100);
+      a.vx -= dx * f; a.vy -= dy * f; b.vx += dx * f; b.vy += dy * f;
+      const overlap = a.bubble && b.bubble ? a.bubble + b.bubble + 16 - d : 0;
+      if (overlap > 0) {
+        const s = overlap / d * 0.25;
+        a.x -= dx * s; a.y -= dy * s; b.x += dx * s; b.y += dy * s;
+      }
+    }
+    a.vx -= a.x * gravityX * heat; a.vy -= a.y * gravityY * heat;
+  }
+  for (const { a, b, rest, pull } of edges) {
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+    const f = (d - rest) / d * heat * pull;
+    a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f;
+  }
+  for (const n of nodes) {
+    n.vx *= 0.6; n.vy *= 0.6;
+    if (n === dragged) continue;
+    if (n.home) { n.x += (n.home.sub.x + n.home.dx - n.x) * 0.3; n.y += (n.home.sub.y + n.home.dy - n.y) * 0.3; }
+    else { n.x += n.vx; n.y += n.vy; }
+  }
+  heat *= 0.985;
+}
+build();
+
+// ---------- 화면 ----------
+const canvas = $("graph"), ctx = canvas.getContext("2d");
+const view = { x: 0, y: 0, k: 1 };
+let fitted = true, target = null, hovered = null, selected = null, W, H;
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+
+function resize() {
+  W = innerWidth; H = innerHeight;
+  canvas.width = W * devicePixelRatio; canvas.height = H * devicePixelRatio;
+}
+// 노드들이 여백(위, 오른쪽, 아래) 안쪽에 모두 들어오는 화면 위치
+function fitView(list = nodes, top = $("modes").getBoundingClientRect().bottom + 30, right = 40, bottom = 40) {
+  const edge = (key, sign) => list.map(n => n[key] + sign * (n.bubble || 0));
+  const x0 = Math.min(...edge("x", -1)), x1 = Math.max(...edge("x", 1));
+  const y0 = Math.min(...edge("y", -1)), y1 = Math.max(...edge("y", 1));
+  const k = Math.max(0.05, Math.min(1.4, (W - right - 40) / (x1 - x0), (H - top - bottom) / (y1 - y0)));
+  return { k, x: (40 + W - right) / 2 - (x0 + x1) / 2 * k, y: (top + H - bottom) / 2 - (y0 + y1) / 2 * k };
+}
+function zoomAt(x, y, factor) {
+  const k = Math.min(5, Math.max(0.05, view.k * factor));
+  view.x = x - (x - view.x) * k / view.k;
+  view.y = y - (y - view.y) * k / view.k;
+  view.k = k; target = null; fitted = false;
+}
+
+const pulses = Array.from({ length: 36 }, () => ({ t: 1 }));
+function draw() {
+  requestAnimationFrame(draw);
+  if (heat > 0.01) tick();
+  if (target) {
+    const s = still.matches ? 1 : 0.14;
+    for (const key of ["x", "y", "k"]) view[key] += (target[key] - view[key]) * s;
+    if (Math.abs(target.x - view.x) + Math.abs(target.y - view.y) < 0.5) target = null;
+  }
+  const active = hovered || selected;
+  const lit = n => !active || n === active || active.near.has(n);
+  const dpr = devicePixelRatio;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.translate(view.x, view.y); ctx.scale(view.k, view.k);
+
+  // 세부 종류마다 원으로 감싼다
+  for (const n of nodes) if (n.level === 1.5) {
+    ctx.fillStyle = ctx.strokeStyle = n.color;
+    ctx.lineWidth = 1 / view.k;
+    ctx.beginPath(); ctx.arc(n.x, n.y, n.bubble, 0, 7);
+    ctx.globalAlpha = lit(n) ? 0.1 : 0.03; ctx.fill();
+    ctx.globalAlpha = lit(n) ? 0.5 : 0.12; ctx.stroke();
+  }
+  for (const { a, b, tree } of edges) {
+    const on = active && (a === active || b === active);
+    ctx.globalAlpha = on ? 0.9 : active ? 0.06 : tree ? 0.55 : byKind ? 0.08 : 0.28;
+    ctx.strokeStyle = b.color;
+    ctx.lineWidth = (on ? 1.8 : 1) / Math.sqrt(view.k);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+  if (!still.matches) for (const p of pulses) {
+    p.t += p.speed || 1;
+    if (p.t >= 1) {
+      const pool = active ? edges.filter(e => e.a === active || e.b === active) : edges;
+      const e = pool[Math.random() * pool.length | 0];
+      const out = active ? e.a === active : Math.random() < 0.5;
+      Object.assign(p, { from: out ? e.a : e.b, to: out ? e.b : e.a, t: 0, speed: 0.006 + Math.random() * 0.012 });
+    }
+    ctx.globalAlpha = Math.sin(p.t * Math.PI) * (lit(p.from) && lit(p.to) ? 1 : 0.1);
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.arc(p.from.x + (p.to.x - p.from.x) * p.t, p.from.y + (p.to.y - p.from.y) * p.t, 1.8 / Math.sqrt(view.k), 0, 7);
+    ctx.fill();
+  }
+  for (const n of nodes) {
+    ctx.fillStyle = n.color;
+    ctx.globalAlpha = lit(n) ? 0.16 : 0.03;
+    ctx.beginPath(); ctx.arc(n.x, n.y, n.r * (n === active ? 2.6 : 1.9), 0, 7); ctx.fill();
+    ctx.globalAlpha = lit(n) ? 1 : 0.15;
+    ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, 7); ctx.fill();
+  }
+
+  // 글자는 화면 크기로 그리고, 겹치면 덜 중요한 쪽을 생략한다 (확대하면 나타남)
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.lineJoin = "round";
+  ctx.strokeStyle = "#13161d"; ctx.lineWidth = 4; ctx.globalAlpha = 1;
+  const boxes = [];
+  for (const n of active ? [active, ...labelOrder.filter(n => active.near.has(n))] : labelOrder) {
+    const size = n.level === 0 ? 18 : n.level === 1 ? 15 : n.level === 2 ? 12 : 13;
+    const x = n.x * view.k + view.x, y = (n.y + n.r) * view.k + view.y + 4;
+    if (x < -80 || x > W + 80 || y < -20 || y > H + 20) continue;
+    ctx.font = `${n.level < 2 || n === active ? 700 : 400} ${size}px Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif`;
+    const text = learned.has(n.name) ? `✓ ${n.name}` : n.name;
+    const w = ctx.measureText(text).width / 2 + 3;
+    if (boxes.some(b => x - w < b.x1 && x + w > b.x0 && y < b.y1 && y + size > b.y0)) continue;
+    boxes.push({ x0: x - w, x1: x + w, y0: y, y1: y + size + 2 });
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = n.level === 1 || n.level === 1.5 ? n.color : "#e6e9ef";
+    ctx.fillText(text, x, y);
+  }
+}
+
+// ---------- 배운 항목 ----------
+let learned = new Set();
+function loadLearned() {
+  try { learned = new Set(JSON.parse(localStorage.getItem("it-map-learned") || "[]")); } catch {}
+}
+function setLearned(name, on) {
+  loadLearned(); // 다른 탭에서 체크한 것을 덮어쓰지 않도록 다시 읽는다
+  learned[on ? "add" : "delete"](name);
+  try { localStorage.setItem("it-map-learned", JSON.stringify([...learned])); }
+  catch { alert("이 브라우저에서는 배운 항목을 저장할 수 없습니다. 페이지를 닫으면 체크가 사라집니다."); }
+}
+function showLearned(box, n) {
+  box.checked = learned.has(n.name);
+  box.parentElement.hidden = n.level !== 2;
+}
+loadLearned();
+$("learned").onchange = e => setLearned(selected.name, e.target.checked);
+
+// ---------- 선택과 검색 ----------
+function select(n, move) {
+  selected = n; hovered = null;
+  $("panel").hidden = !n;
+  if (!n) return;
+  $("group").textContent = n.group; $("group").style.color = n.color;
+  $("name").textContent = n.name;
+  $("desc").textContent = n.desc;
+  $("count").textContent = `연결된 항목 ${n.near.size}개`;
+  $("links").replaceChildren(...[...n.near].map(m => {
+    const b = document.createElement("button"), dot = document.createElement("i");
+    dot.style.background = m.color;
+    b.append(dot, m.name);
+    b.onclick = () => { select(m, true); $("close").focus(); };
+    return b;
+  }));
+  showLearned($("learned"), n);
+  $("showTree").hidden = !n.level || byKind && n.level < 2; // 트리 정보는 기술과 분야에만 있다
+  $("panel").scrollTop = 0;
+  if (move) {
+    const small = W <= 640;
+    target = fitView([n, ...n.near], undefined, small ? 40 : 390, small ? H * 0.45 + 40 : 40);
+    fitted = false;
+  }
+}
+const listNames = () => $("names").replaceChildren(...nodes.map(n => new Option(n.name, n.name)));
+listNames();
+[...$("modes").children].forEach((b, i, all) => b.onclick = () => {
+  const keep = selected?.level === 2 && selected.name;
+  byKind = i === 1;
+  for (const x of all) x.setAttribute("aria-pressed", x === b);
+  for (const p of pulses) p.t = 1; // 이전 지도의 노드를 따라가던 신호를 버린다
+  build(); listNames();
+  select(null); target = null; Object.assign(view, fitView()); fitted = true;
+  if (keep) select(byName.get(keep), true);
+});
+function search(exactOnly) {
+  const q = $("q").value.trim().toLowerCase();
+  $("status").textContent = "";
+  if (!q) return;
+  const has = f => nodes.find(n => f(n.name.toLowerCase(), n));
+  const hit = has(s => s === q) || !exactOnly &&
+    (has(s => s.startsWith(q)) || has(s => s.includes(q)) || has((s, n) => n.desc.toLowerCase().includes(q)));
+  if (hit) select(hit, true);
+  else if (!exactOnly) $("status").textContent = "검색 결과가 없습니다.";
+}
+// 자동완성 목록에서 고른 경우에만 바로 이동 ("C"를 치는 순간 튀지 않도록)
+$("q").oninput = e => { if (!e.inputType || e.inputType === "insertReplacementText") search(true); };
+$("search").onsubmit = e => { e.preventDefault(); search(false); };
+$("fit").onclick = () => { select(null); target = fitView(); fitted = true; };
+$("close").onclick = () => { select(null); $("q").focus(); };
+addEventListener("keydown", e => { if (e.key === "Escape" && !$("treeDialog").open) select(null); });
+
+// ---------- 트리 보기 ----------
+for (const [name, r] of Object.entries(RELATIONS))
+  for (const to of [name, ...(r.before || []), ...Object.values(r.parts || {}).flat(), ...Object.values(r.tools || {}).flat()])
+    if (!byName.has(to)) console.error(`relations.js: "${name}"에 없는 이름 "${to}"`);
+
+for (const [role, { steps }] of Object.entries(ROADMAPS)) for (const groups of Object.values(steps))
+  for (const name of Object.values(groups).flat()) if (!items.has(name)) console.error(`roadmaps.js: "${role}"에 없는 이름 "${name}"`);
+
+const before = name => RELATIONS[name]?.before || [];
+// 기준에 맞는 가지를 [묶음 이름, 항목 이름들] 목록으로 돌려준다
+function branches(name, kind) {
+  const others = groups => Object.entries(groups).map(([label, list]) => [label, list.filter(item => item !== name)]);
+  if (kind === "parts") return others(RELATIONS[name]?.parts || {});
+  if (RELATIONS[name]?.tools) return others(RELATIONS[name].tools);
+  // 도구 자신을 골랐으면 함께 묶인 것 중 종류(kinds.js)까지 같은 것만 대안으로 보여준다
+  const found = new Set();
+  const same = Object.values(KINDS).flatMap(subs => Object.values(subs)).find(list => list.includes(name)) || [];
+  for (const r of Object.values(RELATIONS)) for (const list of Object.values(r.tools || {}))
+    if (list.includes(name)) for (const item of list) if (item !== name && same.includes(item)) found.add(item);
+  return found.size ? [["대신 쓸 수 있는 것", [...found]]] : [];
+}
+
+let trail = [], kind = null;
+function pill(tag, cls, text, color) {
+  const el = document.createElement(tag);
+  el.className = `pill ${cls}`; el.textContent = text;
+  if (color) el.style.setProperty("--c", color);
+  return el;
+}
+function branch(head, children) {
+  const li = document.createElement("li");
+  li.append(head);
+  if (children.length) { const ul = document.createElement("ul"); ul.append(...children); li.append(ul); }
+  return li;
+}
+function learnCheck(m) {
+  const check = document.createElement("input");
+  check.type = "checkbox"; check.checked = learned.has(m.name); check.dataset.name = m.name;
+  check.setAttribute("aria-label", `${m.name} 배웠어요`);
+  check.onchange = () => {
+    setLearned(m.name, check.checked);
+    refreshTree();
+    $("tree").querySelector(`[data-name="${CSS.escape(m.name)}"]`).focus({ preventScroll: true });
+  };
+  return check;
+}
+const progress = names => `${names.filter(name => learned.has(name)).length}/${names.length}`;
+const nodesOf = names => names.map(name => byName.get(name)).filter(Boolean);
+
+function refreshTree() {
+  const box = $("tree"), { scrollTop, scrollLeft } = box;
+  renderTree();
+  box.scrollTop = scrollTop; box.scrollLeft = scrollLeft;
+}
+function renderTree() {
+  const n = trail.at(-1), box = $("tree"), buttons = [...$("criteria").children];
+  $("treePath").replaceChildren(...trail.slice(0, -1).flatMap((m, i) => {
+    const b = document.createElement("button");
+    b.textContent = m.name;
+    b.onclick = () => { trail = trail.slice(0, i + 1); pickRole(); renderTree(); $("treeName").focus(); };
+    return [b, " › "];
+  }));
+  $("criteria").hidden = !n;
+  if (n) {
+    $("treeName").textContent = n.name;
+    $("treeDesc").textContent = n.desc;
+    showLearned($("treeLearned"), n);
+    for (const b of buttons) b.disabled = b.dataset.kind !== "road" && !branches(n.name, b.dataset.kind).length;
+  } else {
+    $("treeName").textContent = "직무별 로드맵";
+    $("treeDesc").textContent = "직무를 고르고 위에서 아래로 배워 보세요. 기술을 누르면 설명이 나옵니다.";
+    $("treeLearned").parentElement.hidden = true;
+  }
+  $("treeBefore").textContent = n && before(n.name).length ? `먼저 알면 좋은 것: ${before(n.name).join(", ")}` : "";
+  const usable = !n || buttons.some(b => b.dataset.kind === kind && !b.disabled);
+  for (const b of buttons) b.setAttribute("aria-pressed", usable && b.dataset.kind === kind);
+  if (!usable) {
+    const p = document.createElement("p");
+    p.textContent = "어떤 기준으로 볼지 위에서 골라 주세요.";
+    return box.replaceChildren(p);
+  }
+  if (kind === "road") return renderRoad(box, n);
+  const ul = document.createElement("ul");
+  ul.append(branch(pill("span", "root", n.name, n.color), branches(n.name, kind).map(([label, names]) =>
+    branch(pill("span", "label", label), nodesOf(names).map(m => {
+      const b = pill("button", learned.has(m.name) ? "done" : "", m.name, m.color);
+      b.title = m.desc;
+      b.onclick = () => { trail.push(m); renderTree(); $("treeName").focus(); };
+      const li = branch(b, []);
+      li.prepend(learnCheck(m));
+      return li;
+    })))));
+  box.replaceChildren(ul);
+  box.scrollLeft = 0; box.scrollTop = 0;
+}
+
+// ---------- 로드맵 ----------
+let role = Object.keys(ROADMAPS)[0];
+const roleItems = name => Object.values(ROADMAPS[name].steps).flatMap(groups => Object.values(groups).flat());
+// 분야를 골랐으면 그 분야의 기술 전체를 내 위치로 본다
+function hereNames() {
+  const n = trail.at(-1);
+  return !n ? [] : n.level === 2 ? [n.name] : (GROUPS.find(g => g.name === n.name)?.items || []).map(([name]) => name);
+}
+const hits = (name, here) => roleItems(name).filter(item => here.includes(item)).length;
+// 지금 로드맵에 고른 항목이 없으면, 가장 많이 들어 있는 로드맵으로 바꾼다
+function pickRole() {
+  const here = hereNames();
+  if (here.length && !hits(role, here))
+    role = Object.keys(ROADMAPS).reduce((best, name) => hits(name, here) > hits(best, here) ? name : best, role);
+}
+function el(tag, cls, ...children) {
+  const e = document.createElement(tag);
+  e.className = cls; e.append(...children);
+  return e;
+}
+function renderRoad(box, n) {
+  const here = hereNames(), { desc, steps } = ROADMAPS[role], all = roleItems(role), found = hits(role, here);
+  const roles = el("div", "roles", ...Object.keys(ROADMAPS).map(name => {
+    const b = el("button", "", name + (hits(name, here) ? " ●" : ""));
+    b.setAttribute("aria-pressed", name === role);
+    b.onclick = () => { role = name; renderTree(); $("tree").querySelector('.roles [aria-pressed="true"]').focus({ preventScroll: true }); };
+    return b;
+  }));
+  roles.setAttribute("role", "group"); roles.setAttribute("aria-label", "직무");
+  const path = [];
+  const rows = Object.entries(steps).map(([step, groups], i) => {
+    const sides = [el("div", "side left"), el("div", "side right")];
+    Object.entries(groups).forEach(([title, names], j) => {
+      const group = el("div", "group", el("b", "", title), el("div", "topics", ...nodesOf(names).map(m => {
+        const mine = here.includes(m.name);
+        if (mine) path.push(`${i + 1}. ${step} › ${title}`);
+        const b = pill("button", mine ? "here" : learned.has(m.name) ? "done" : "", m.name, m.color);
+        b.title = m.desc; b.dataset.topic = m.name;
+        if (mine) b.setAttribute("aria-current", "true");
+        b.onclick = () => {
+          trail = [...trail.slice(0, -1), m];
+          refreshTree();
+          box.querySelector(`[data-topic="${CSS.escape(m.name)}"]`).focus({ preventScroll: true });
+        };
+        return el("span", "topic", learnCheck(m), b);
+      })));
+      group.style.order = j; // 좁은 화면에서 한 줄로 합쳐질 때 배우는 순서를 지킨다
+      sides[j % 2].append(group);
+    });
+    const names = Object.values(groups).flat();
+    return el("section", "step", sides[0], el("h4", "", `${i + 1}. ${step}`, el("small", "", progress(names))), sides[1]);
+  });
+  const hint = !n ? "" : found ? "● 표시는 고른 항목이 들어 있는 로드맵입니다."
+    : `이 로드맵에는 "${n.name}" 항목이 없습니다. ● 표시가 있는 로드맵을 골라 보세요.`;
+  box.replaceChildren(el("div", "road", roles, el("p", "", hint), el("h3", "", role), el("p", "", desc),
+    el("p", "", `배운 항목 ${progress(all)}`), el("div", "steps", ...rows)));
+  if (path.length) $("treePath").textContent = `${role} › ${path[0]}${n.level === 2 ? "" : " 등"}`;
+  const mine = box.querySelector(".here");
+  box.scrollLeft = 0; box.scrollTop = 0;
+  if (mine) mine.scrollIntoView({ block: "center" });
+}
+
+for (const b of $("criteria").children) b.onclick = () => { kind = b.dataset.kind; pickRole(); renderTree(); };
+$("showTree").onclick = () => { trail = [selected]; kind = null; $("treeDialog").showModal(); renderTree(); };
+$("showRoad").onclick = () => { trail = []; kind = "road"; $("treeDialog").showModal(); renderTree(); };
+$("treeLearned").onchange = e => { setLearned(trail.at(-1).name, e.target.checked); refreshTree(); };
+$("treeDialog").onclose = () => { if (selected) showLearned($("learned"), selected); };
+$("treeClose").onclick = () => $("treeDialog").close();
+
+// ---------- 마우스·터치 ----------
+const pointers = new Map();
+let moved = 0;
+function nodeAt(x, y, pad) {
+  let best = null, min = Infinity;
+  for (const n of nodes) {
+    const d = Math.hypot(n.x * view.k + view.x - x, n.y * view.k + view.y - y) - n.r * view.k;
+    if (d < pad && d < min) { min = d; best = n; }
+  }
+  return best;
+}
+canvas.onpointerdown = e => {
+  if (e.button) return;
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  target = null;
+  if (pointers.size === 1) { moved = 0; dragged = nodeAt(e.clientX, e.clientY, e.pointerType === "touch" ? 14 : 5); }
+  else { moved = 99; dragged = null; }
+};
+canvas.onpointermove = e => {
+  const p = pointers.get(e.pointerId);
+  if (!p) {
+    hovered = nodeAt(e.clientX, e.clientY, 5);
+    canvas.style.cursor = hovered ? "pointer" : "grab";
+    return;
+  }
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  if (pointers.size === 2) {
+    const other = [...pointers].find(([id]) => id !== e.pointerId)[1];
+    const before = Math.hypot(p.x - other.x, p.y - other.y) || 1;
+    zoomAt(other.x, other.y, Math.hypot(e.clientX - other.x, e.clientY - other.y) / before);
+  } else {
+    moved += Math.hypot(dx, dy);
+    if (!dragged) { view.x += dx; view.y += dy; fitted = false; }
+    else if (moved > 5) {
+      dragged.x = (e.clientX - view.x) / view.k; dragged.y = (e.clientY - view.y) / view.k;
+      heat = Math.max(heat, 0.25);
+    }
+  }
+  p.x = e.clientX; p.y = e.clientY;
+};
+canvas.onpointerup = canvas.onpointercancel = e => {
+  if (!pointers.delete(e.pointerId)) return;
+  if (e.type === "pointerup" && moved <= 5) select(dragged);
+  dragged = null;
+};
+canvas.onpointerleave = () => { hovered = null; };
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.deltaMode ? 0.03 : 0.0015)));
+}, { passive: false });
+
+addEventListener("resize", () => { resize(); if (fitted) { target = null; Object.assign(view, fitView()); } });
+resize();
+Object.assign(view, fitView());
+draw();
+</script>
+</body>
+</html>
