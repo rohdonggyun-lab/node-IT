@@ -216,6 +216,10 @@ function build() {
   bodies = byKind ? nodes.filter(n => n.level < 2) : nodes;
   for (const n of nodes) n.r = { 0: 20, 1: 13, 1.5: 8 }[n.level] || 4 + Math.sqrt(n.near.size);
   labelOrder = [...nodes].sort((a, b) => a.level - b.level || b.near.size - a.near.size);
+  // 연결이 많은 점은 당기는 힘의 합이 커져 배치가 튕겨 나가므로 합을 2로 제한한다
+  for (const n of nodes) n.pull = 0;
+  for (const e of edges) { e.a.pull += e.pull; e.b.pull += e.pull; }
+  for (const e of edges) e.pull *= Math.min(1, 2 / Math.max(e.a.pull, e.b.pull));
   heat = 1;
   while (heat > 0.01) tick();
 }
