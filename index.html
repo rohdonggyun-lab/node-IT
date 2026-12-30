@@ -111,6 +111,7 @@
     <button aria-pressed="true">분야별</button>
     <button aria-pressed="false">종류별</button>
   </div>
+  <button id="onlyLearned" aria-pressed="false">배운 것만</button>
   <button id="showRoad">로드맵</button>
   <span id="status" role="status"></span>
 </header>
@@ -295,7 +296,11 @@ function draw() {
     if (Math.abs(target.x - view.x) + Math.abs(target.y - view.y) < 0.5) target = null;
   }
   const active = hovered || selected;
-  const lit = n => !active || n === active || active.near.has(n);
+  const lit = n => n === active || (!onlyLearned || learned.has(n.name)) && (!active || active.near.has(n));
+  const bright = ({ a, b }) => (active ? a === active || b === active : onlyLearned) && lit(a) && lit(b);
+  const dim = active || onlyLearned;
+  // 배운 것만 볼 때는 멀리서도 보이도록 점의 최소 크기를 지킨다
+  const radius = n => onlyLearned && lit(n) ? Math.max(n.r, 5 / view.k) : n.r;
   const dpr = devicePixelRatio;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
@@ -309,9 +314,9 @@ function draw() {
     ctx.globalAlpha = lit(n) ? 0.1 : 0.03; ctx.fill();
     ctx.globalAlpha = lit(n) ? 0.5 : 0.12; ctx.stroke();
   }
-  for (const { a, b, tree } of edges) {
-    const on = active && (a === active || b === active);
-    ctx.globalAlpha = on ? 0.9 : active ? 0.06 : tree ? 0.55 : byKind ? 0.08 : 0.28;
+  for (const e of edges) {
+    const { a, b, tree } = e, on = bright(e);
+    ctx.globalAlpha = on ? 0.9 : dim ? 0.06 : tree ? 0.55 : byKind ? 0.08 : 0.28;
     ctx.strokeStyle = b.color;
     ctx.lineWidth = (on ? 1.8 : 1) / Math.sqrt(view.k);
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
@@ -319,7 +324,8 @@ function draw() {
   if (!still.matches) for (const p of pulses) {
     p.t += p.speed || 1;
     if (p.t >= 1) {
-      const pool = active ? edges.filter(e => e.a === active || e.b === active) : edges;
+      const pool = dim ? edges.filter(bright) : edges;
+      if (!pool.length) continue;
       const e = pool[Math.random() * pool.length | 0];
       const out = active ? e.a === active : Math.random() < 0.5;
       Object.assign(p, { from: out ? e.a : e.b, to: out ? e.b : e.a, t: 0, speed: 0.006 + Math.random() * 0.012 });
@@ -332,10 +338,11 @@ function draw() {
   }
   for (const n of nodes) {
     ctx.fillStyle = n.color;
-    ctx.globalAlpha = lit(n) ? 0.16 : 0.03;
-    ctx.beginPath(); ctx.arc(n.x, n.y, n.r * (n === active ? 2.6 : 1.9), 0, 7); ctx.fill();
+    const glow = onlyLearned && lit(n), size = radius(n);
+    ctx.globalAlpha = glow ? 0.3 : lit(n) ? 0.16 : 0.03;
+    ctx.beginPath(); ctx.arc(n.x, n.y, size * (glow || n === active ? 2.6 : 1.9), 0, 7); ctx.fill();
     ctx.globalAlpha = lit(n) ? 1 : 0.15;
-    ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(n.x, n.y, size, 0, 7); ctx.fill();
   }
 
   // 글자는 화면 크기로 그리고, 겹치면 덜 중요한 쪽을 생략한다 (확대하면 나타남)
@@ -343,9 +350,9 @@ function draw() {
   ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.lineJoin = "round";
   ctx.strokeStyle = "#13161d"; ctx.lineWidth = 4; ctx.globalAlpha = 1;
   const boxes = [];
-  for (const n of active ? [active, ...labelOrder.filter(n => active.near.has(n))] : labelOrder) {
+  for (const n of active ? [active, ...labelOrder.filter(n => n !== active && lit(n))] : labelOrder.filter(lit)) {
     const size = n.level === 0 ? 18 : n.level === 1 ? 15 : n.level === 2 ? 12 : 13;
-    const x = n.x * view.k + view.x, y = (n.y + n.r) * view.k + view.y + 4;
+    const x = n.x * view.k + view.x, y = (n.y + radius(n)) * view.k + view.y + 4;
     if (x < -80 || x > W + 80 || y < -20 || y > H + 20) continue;
     ctx.font = `${n.level < 2 || n === active ? 700 : 400} ${size}px Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif`;
     const text = learned.has(n.name) ? `✓ ${n.name}` : n.name;
@@ -359,7 +366,7 @@ function draw() {
 }
 
 // ---------- 배운 항목 ----------
-let learned = new Set();
+let learned = new Set(), onlyLearned = false;
 function loadLearned() {
   try { learned = new Set(JSON.parse(localStorage.getItem("it-map-learned") || "[]")); } catch {}
 }
@@ -368,12 +375,26 @@ function setLearned(name, on) {
   learned[on ? "add" : "delete"](name);
   try { localStorage.setItem("it-map-learned", JSON.stringify([...learned])); }
   catch { alert("이 브라우저에서는 배운 항목을 저장할 수 없습니다. 페이지를 닫으면 체크가 사라집니다."); }
+  if (onlyLearned) showOnlyLearned(true);
+}
+function showOnlyLearned(on) {
+  const list = nodes.filter(n => learned.has(n.name));
+  onlyLearned = on && list.length > 0;
+  $("onlyLearned").setAttribute("aria-pressed", onlyLearned);
+  $("status").textContent = onlyLearned ? `배운 항목 ${list.length}개` : on ? "아직 배운 항목이 없습니다. 기술을 누르고 '배웠어요'를 체크해 보세요." : "";
+  return list;
 }
 function showLearned(box, n) {
   box.checked = learned.has(n.name);
   box.parentElement.hidden = n.level !== 2;
 }
 loadLearned();
+$("onlyLearned").onclick = () => {
+  loadLearned();
+  const list = showOnlyLearned(!onlyLearned);
+  select(null);
+  target = fitView(onlyLearned ? list : nodes); fitted = !onlyLearned;
+};
 $("learned").onchange = e => setLearned(selected.name, e.target.checked);
 
 // ---------- 선택과 검색 ----------
